@@ -59,8 +59,8 @@ app.use(cors({
   origin: [
     "http://localhost:3000",
     "http://localhost:3001",
-    "https://admin.matteo-bianchi.com",
-    "https://matteo-bianchi.com"
+    "https://admin.bharatbargains.com",
+    "https://bharatbargains.com"
   ],
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization", "Cookie"],
