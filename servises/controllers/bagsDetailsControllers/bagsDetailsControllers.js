@@ -1,4 +1,5 @@
 const { Op, Sequelize } = require('sequelize');
+const { ProductGST, DeliveryCharge } = require('../../utils/gst');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
@@ -118,6 +119,19 @@ const addBags = async (req, res) => {
     const thumbnail_url = thumbnailImage ? `uploads/${thumbnailImage.filename}` : null;
     const video_url = videoFile ? `uploads/${videoFile.filename}` : null;
     const video_thumbnail_url = videoThumbnailFile ? `uploads/${videoThumbnailFile.filename}` : null;
+
+    // ===== GST + Delivery =====
+    const weight = parseFloat(req.body.weight) || 100;
+    const delivery = new DeliveryCharge(weight).calculate();   // no state argument now
+
+    const gst = ProductGST.calculate({
+      price: req.body.price,
+      discount_percent: req.body.discount_percent,
+      main_category: req.body.main_category,
+      seller_state: req.body.seller_state || 'Bihar',    // optional, can be removed for now
+    });
+    // ==========================
+
     try {
       const bags = await bagsDetails.create({
         admin_id: req.admin.admin_id,
@@ -143,7 +157,26 @@ const addBags = async (req, res) => {
         stock_status: req.body.stock_status,
         rating: req.body.rating,
         total_reviews: req.body.total_reviews,
+
+        // GST fields
+        price_with_gst: gst.price_with_gst,
+        final_display_price: gst.final_display_price,
+        taxable_price: gst.taxable_price,
+        discount_amount: gst.discount_amount,
+
+        gst_rate: gst.gst_rate,
+        cgst_rate: gst.cgst_rate,
+        sgst_rate: gst.sgst_rate,
+        igst_rate: gst.igst_rate,
+        product_gst: gst.product_gst,
+        cgst: gst.cgst,
+        sgst: gst.sgst,
+        igst: gst.igst,
+        seller_state: gst.seller_state,
+        delevery_charge: delivery.delivery_charge,
+
         material_type: req.body.material_type,
+        weight: weight,
         size_type: req.body.size_type,
         pattern_type: req.body.pattern_type,
         closure_type: req.body.closure_type,
@@ -562,6 +595,23 @@ const updateBags = async (req, res) => {
       deleteFileIfReplaced(bags.video_url, video_url);
       deleteFileIfReplaced(bags.video_thumbnail_url, video_thumbnail_url);
 
+      // ===== GST + Delivery (recalculate on every update) =====
+      // Use new value if sent, otherwise keep the old one
+      const newPrice = req.body.price !== undefined && req.body.price !== '' ? req.body.price : bags.price;
+      const newDiscount = req.body.discount_percent !== undefined && req.body.discount_percent !== '' ? req.body.discount_percent : bags.discount_percent;
+      const newWeight = parseFloat(req.body.weight ?? bags.weight) || 100;
+
+      const gst = ProductGST.calculate({
+        price: newPrice,
+        discount_percent: newDiscount,
+        main_category: bags.main_category,
+        seller_state: bags.seller_state || 'Bihar',
+      });
+
+      const delivery = new DeliveryCharge(newWeight).calculate();
+      // ===================================================
+
+
       await bags.update({
         main_category: req.body.main_category || bags.main_category,
         sub_category: req.body.sub_category || bags.sub_category,
@@ -570,8 +620,8 @@ const updateBags = async (req, res) => {
         product_variant: req.body.product_variant || bags.product_variant,
         brand_name: req.body.brand_name || bags.brand_name,
         color: req.body.color || bags.color,
-        price: req.body.price || bags.price,
-        discount_percent: req.body.discount_percent || bags.discount_percent,
+        price: newPrice,
+        discount_percent: newDiscount,
         description: req.body.description || bags.description,
         images: images,
         thumbnail_url: thumbnail_url,
@@ -585,7 +635,25 @@ const updateBags = async (req, res) => {
         Amazon_btn_name: req.body.Amazon_btn_name || bags.Amazon_btn_name,
         rating: req.body.rating || bags.rating,
         total_reviews: req.body.total_reviews || bags.total_reviews,
+
+        // GST fields
+        price_with_gst: gst.price_with_gst,
+        final_display_price: gst.final_display_price,
+        taxable_price: gst.taxable_price,
+        discount_amount: gst.discount_amount,
+        gst_rate: gst.gst_rate,
+        cgst_rate: gst.cgst_rate,
+        sgst_rate: gst.sgst_rate,
+        igst_rate: gst.igst_rate,
+        product_gst: gst.product_gst,
+        cgst: gst.cgst,
+        sgst: gst.sgst,
+        igst: gst.igst,
+        delevery_charge: delivery.delivery_charge,
+        seller_state: gst.seller_state,
+
         material_type: req.body.material_type || bags.material_type,
+        weight: newWeight,
         size_type: req.body.size_type || bags.size_type,
         pattern_type: req.body.pattern_type || bags.pattern_type,
         closure_type: req.body.closure_type || bags.closure_type,

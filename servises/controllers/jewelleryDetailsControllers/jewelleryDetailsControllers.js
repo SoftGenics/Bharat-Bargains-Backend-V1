@@ -1,4 +1,5 @@
 const { Op, Sequelize } = require('sequelize');
+const { ProductGST, DeliveryCharge } = require('../../utils/gst');
 const multer = require('multer');
 const fs = require("fs");
 const path = require("path");
@@ -44,6 +45,20 @@ const addJewellery = async (req, res) => {
             const thumbnail_url = thumbnailImage ? `uploads/${thumbnailImage.filename}` : null;
             const video_url = videoFile ? `uploads/${videoFile.filename}` : null;
             const video_thumbnail_url = videoThumbnailFile ? `uploads/${videoThumbnailFile.filename}` : null;
+
+            // ===== GST + Delivery =====
+            const weight = parseFloat(req.body.weight) || 100;
+            const delivery = new DeliveryCharge(weight).calculate();   // no state argument now
+
+            const gst = ProductGST.calculate({
+                price: req.body.price,
+                discount_percent: req.body.discount_percent,
+                main_category: req.body.main_category,
+                seller_state: req.body.seller_state || 'Bihar',    // optional, can be removed for now
+            });
+            // ==========================
+
+
             const jewellery = await jewelleryDetails.create({
                 admin_id: req.admin.admin_id,
                 main_category: req.body.main_category,
@@ -69,14 +84,33 @@ const addJewellery = async (req, res) => {
                 rating: req.body.rating,
                 total_reviews: req.body.total_reviews,
 
+                // GST fields
+                price_with_gst: gst.price_with_gst,
+                final_display_price: gst.final_display_price,
+                taxable_price: gst.taxable_price,
+                discount_amount: gst.discount_amount,
+
+                gst_rate: gst.gst_rate,
+                cgst_rate: gst.cgst_rate,
+                sgst_rate: gst.sgst_rate,
+                igst_rate: gst.igst_rate,
+                product_gst: gst.product_gst,
+                cgst: gst.cgst,
+                sgst: gst.sgst,
+                igst: gst.igst,
+                seller_state: gst.seller_state,
+                delevery_charge: delivery.delivery_charge,
+
                 material_type: req.body.material_type,
                 stone_type: req.body.stone_type,
-                weight: req.body.weight,
+                weight: weight,
                 same_color_type: req.body.same_color_type,
             });
             return res.status(200).json({
                 message: 'jewellery added successfully',
-                data: jewellery
+                data: jewellery,
+                gst: gst,
+                delivery: delivery,
             });
         })
     } catch (error) {
@@ -227,6 +261,8 @@ const updateJewellery = async (req, res) => {
                 return res.status(404).json({ message: "Jewellery product not found." });
             }
 
+
+
             const allimages = req.files?.images || [];
             const thumbnailImage = req.files?.thumbnail_url?.[0] || null;
             const videoFile = req.files?.video_url?.[0] || null;
@@ -239,8 +275,8 @@ const updateJewellery = async (req, res) => {
             let images = jewellery.images;
             if (allimages.length > 0) {
                 // delete old images
-                if (Array.isArray(bags.images)) {
-                    bags.images.forEach((oldPath) => {
+                if (Array.isArray(jewellery.images)) {
+                    jewellery.images.forEach((oldPath) => {
                         const fullPath = path.resolve(oldPath);
                         if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
                     });
@@ -260,6 +296,24 @@ const updateJewellery = async (req, res) => {
             deleteFileIfReplaced(jewellery.video_url, video_url);
             deleteFileIfReplaced(jewellery.video_thumbnail_url, video_thumbnail_url);
 
+
+            // ===== GST + Delivery (recalculate on every update) =====
+            // Use new value if sent, otherwise keep the old one
+            const newPrice = req.body.price !== undefined && req.body.price !== '' ? req.body.price : jewellery.price;
+            const newDiscount = req.body.discount_percent !== undefined && req.body.discount_percent !== '' ? req.body.discount_percent : jewellery.discount_percent;
+            const newWeight = parseFloat(req.body.weight ?? jewellery.weight) || 0;
+
+            const gst = ProductGST.calculate({
+                price: newPrice,
+                discount_percent: newDiscount,
+                main_category: jewellery.main_category,
+                seller_state: jewellery.seller_state || 'Bihar',
+            });
+
+            const delivery = new DeliveryCharge(newWeight).calculate();
+            // ========================================================
+
+
             await jewellery.update({
                 main_category: req.body.main_category || jewellery.main_category,
                 sub_category: req.body.sub_category || jewellery.sub_category,
@@ -268,12 +322,12 @@ const updateJewellery = async (req, res) => {
                 product_variant: req.body.product_variant || jewellery.product_variant,
                 brand_name: req.body.brand_name || jewellery.brand_name,
                 color: req.body.color || jewellery.color,
-                price: req.body.price || jewellery.price,
+                price: newPrice,
                 images,
                 thumbnail_url,
                 video_url,
                 video_thumbnail_url,
-                discount_percent: req.body.discount_percent || jewellery.discount_percent,
+                discount_percent: newDiscount,
                 description: req.body.description || jewellery.description,
                 stock_status: req.body.stock_status || jewellery.stock_status,
 
@@ -284,15 +338,33 @@ const updateJewellery = async (req, res) => {
                 rating: req.body.rating || jewellery.rating,
                 total_reviews: req.body.total_reviews || jewellery.total_reviews,
 
+
+                // GST fields
+                price_with_gst: gst.price_with_gst,
+                final_display_price: gst.final_display_price,
+                taxable_price: gst.taxable_price,
+                discount_amount: gst.discount_amount,
+                gst_rate: gst.gst_rate,
+                cgst_rate: gst.cgst_rate,
+                sgst_rate: gst.sgst_rate,
+                igst_rate: gst.igst_rate,
+                product_gst: gst.product_gst,
+                cgst: gst.cgst,
+                sgst: gst.sgst,
+                igst: gst.igst,
+                delevery_charge: delivery.delivery_charge,
+                seller_state: gst.seller_state,
+
                 material_type: req.body.material_type || jewellery.material_type,
                 stone_type: req.body.stone_type || jewellery.stone_type,
-                weight: req.body.weight || jewellery.weight,
+                weight: newWeight,
                 same_color_type: req.body.same_color_type || jewellery.same_color_type,
             })
-
+            
             return res.status(200).json({
                 message: "Jewellery update Successfully.",
-                data: jewellery
+                data: jewellery,
+                gst: gst,
             })
         } catch (error) {
             console.error("Update Jewellery Failed:", error);
@@ -305,10 +377,5 @@ const updateJewellery = async (req, res) => {
     })
 
 }
-
-
-
-
-
 
 module.exports = { addJewellery, getJewellery, currentSellerJewellery, deleteJewellery, updateJewellery }

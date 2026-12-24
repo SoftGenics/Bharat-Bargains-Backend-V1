@@ -89,7 +89,7 @@ const jewelleryDetails = database.define("jewelleryDetails", {
         type: DataTypes.STRING,
         allowNull: false
     },
-    Amazon_btn_name: { 
+    Amazon_btn_name: {
         type: DataTypes.STRING,
         allowNull: false
     },
@@ -99,6 +99,86 @@ const jewelleryDetails = database.define("jewelleryDetails", {
     total_reviews: {
         type: DataTypes.INTEGER
     },
+
+    
+
+    // gst related fields
+    price_with_gst: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    final_display_price: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    taxable_price: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    discount_amount: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+
+    gst_rate: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    cgst_rate: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    sgst_rate: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    igst_rate: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+
+    product_gst: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    cgst: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    sgst: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    igst: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+
+    seller_state: {
+        type: DataTypes.STRING,
+        allowNull: true,        // only this field can be null
+    },
+
+    delevery_charge: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+
+//------------------------------------
+
 
 
     material_type: {

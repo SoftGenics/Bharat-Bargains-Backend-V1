@@ -13,11 +13,11 @@ const clothingDetails = database.define("clothingDetails", {
     type: DataTypes.INTEGER,
     allowNull: false,
     references: {
-        model: "admin_users", // table name EXACT hona chahiye
-        key: "admin_id"
+      model: "admin_users", // table name EXACT hona chahiye
+      key: "admin_id"
     },
     onDelete: "CASCADE"
-},
+  },
 
   main_category: {
     type: DataTypes.STRING,
@@ -88,11 +88,11 @@ const clothingDetails = database.define("clothingDetails", {
   Flipkart_btn_name: {
     type: DataTypes.STRING,
     allowNull: false
-},
-Amazon_btn_name: { 
+  },
+  Amazon_btn_name: {
     type: DataTypes.STRING,
     allowNull: false
-},
+  },
   rating: {
     type: DataTypes.FLOAT
   },
@@ -100,10 +100,90 @@ Amazon_btn_name: {
     type: DataTypes.INTEGER
   },
 
-  
+  // gst related fields
+  price_with_gst: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  final_display_price: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  taxable_price: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  discount_amount: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+
+  gst_rate: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  cgst_rate: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  sgst_rate: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  igst_rate: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+
+  product_gst: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  cgst: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  sgst: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+  igst: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+
+  seller_state: {
+    type: DataTypes.STRING,
+    allowNull: true,        // only this field can be null
+  },
+
+  delevery_charge: {
+    type: DataTypes.FLOAT,
+    allowNull: false,
+    defaultValue: 0,
+  },
+
+  //------------------------------------
+
+
   size: {
     type: DataTypes.JSON,
     allowNull: false
+  },
+  weight: {
+    type: DataTypes.STRING
   },
   material_type: {
     type: DataTypes.STRING,
@@ -134,10 +214,10 @@ Amazon_btn_name: {
 // 🔥 ASSOCIATION
 clothingDetails.associate = (db) => {
   clothingDetails.belongsTo(db.admin_users, {
-      foreignKey: "admin_id",
-      as: "admin",
-      onDelete: "CASCADE",
-      hooks: true // 🔥 IMPORTANT for cascade
+    foreignKey: "admin_id",
+    as: "admin",
+    onDelete: "CASCADE",
+    hooks: true // 🔥 IMPORTANT for cascade
   });
 };
 

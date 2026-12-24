@@ -1,4 +1,5 @@
 const { Op, Sequelize } = require('sequelize');
+const { ProductGST, DeliveryCharge } = require('../../utils/gst');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
@@ -47,6 +48,19 @@ const addEyewear = async (req, res) => {
         const thumbnail_url = thumbnailImage ? `uploads/${thumbnailImage.filename}` : null;
         const video_url = videoFile ? `uploads/${videoFile.filename}` : null;
         const video_thumbnail_url = videoThumbnailFile ? `uploads/${videoThumbnailFile.filename}` : null;
+
+        // ===== GST + Delivery =====
+        const weight = parseFloat(req.body.weight) || 100;
+        const delivery = new DeliveryCharge(weight).calculate();   // no state argument now
+
+        const gst = ProductGST.calculate({
+            price: req.body.price,
+            discount_percent: req.body.discount_percent,
+            main_category: req.body.main_category,
+            seller_state: req.body.seller_state || 'Bihar',    // optional, can be removed for now
+        });
+        // ==========================
+
         try {
             const eyewear = await eyewearDetails.create({
                 admin_id: req.admin.admin_id,
@@ -74,7 +88,26 @@ const addEyewear = async (req, res) => {
                 rating: req.body.rating,
                 total_reviews: req.body.total_reviews,
 
+                // GST fields
+                price_with_gst: gst.price_with_gst,
+                final_display_price: gst.final_display_price,
+                taxable_price: gst.taxable_price,
+                discount_amount: gst.discount_amount,
+
+                gst_rate: gst.gst_rate,
+                cgst_rate: gst.cgst_rate,
+                sgst_rate: gst.sgst_rate,
+                igst_rate: gst.igst_rate,
+                product_gst: gst.product_gst,
+                cgst: gst.cgst,
+                sgst: gst.sgst,
+                igst: gst.igst,
+                seller_state: gst.seller_state,
+                delevery_charge: delivery.delivery_charge,
+
+
                 frame_type: req.body.frame_type,
+                weight: weight,
                 material_type: req.body.material_type,
                 lens_power: req.body.lens_power,
                 lens_type: req.body.lens_type,
@@ -83,8 +116,9 @@ const addEyewear = async (req, res) => {
             });
 
             return res.status(200).json({
-                message: 'Jewellery added successfully',
+                message: 'Eyewear added successfully',
                 data: eyewear,
+                gst: gst,
             });
 
         } catch (error) {
@@ -242,6 +276,23 @@ const updateEyewear = async (req, res) => {
             deleteFileIfReplaced(eyewear.video_url, video_url);
             deleteFileIfReplaced(eyewear.video_thumbnail_url, video_thumbnail_url);
 
+            // ===== GST + Delivery (recalculate on every update) =====
+            // Use new value if sent, otherwise keep the old one
+            const newPrice = req.body.price !== undefined && req.body.price !== '' ? req.body.price : eyewear.price;
+            const newDiscount = req.body.discount_percent !== undefined && req.body.discount_percent !== '' ? req.body.discount_percent : eyewear.discount_percent;
+            const newWeight = parseFloat(req.body.weight ?? eyewear.weight) || 100;
+
+            const gst = ProductGST.calculate({
+                price: newPrice,
+                discount_percent: newDiscount,
+                main_category: eyewear.main_category,
+                seller_state: eyewear.seller_state || 'Bihar',
+            });
+
+            const delivery = new DeliveryCharge(newWeight).calculate();
+            // ========================================================
+
+
             await eyewear.update({
                 main_category: req.body.main_category || eyewear.main_category,
                 sub_category: req.body.sub_category || eyewear.sub_category,
@@ -250,12 +301,12 @@ const updateEyewear = async (req, res) => {
                 product_variant: req.body.product_variant || eyewear.product_variant,
                 brand_name: req.body.brand_name || eyewear.brand_name,
                 color: req.body.color || eyewear.color,
-                price: req.body.price || eyewear.price,
+                price: newPrice,
                 images: images,
                 thumbnail_url: thumbnail_url,
                 video_url: video_url,
                 video_thumbnail_url: video_thumbnail_url,
-                discount_percent: req.body.discount_percent || eyewear.discount_percent,
+                discount_percent: newDiscount,
                 description: req.body.description || eyewear.description,
                 stock_status: req.body.stock_status || eyewear.stock_status,
                 Flipkart: req.body.Flipkart || eyewear.Flipkart,
@@ -267,7 +318,24 @@ const updateEyewear = async (req, res) => {
                 rating: req.body.rating || eyewear.rating,
                 total_reviews: req.body.total_reviews || eyewear.total_reviews,
 
+                // GST fields
+                price_with_gst: gst.price_with_gst,
+                final_display_price: gst.final_display_price,
+                taxable_price: gst.taxable_price,
+                discount_amount: gst.discount_amount,
+                gst_rate: gst.gst_rate,
+                cgst_rate: gst.cgst_rate,
+                sgst_rate: gst.sgst_rate,
+                igst_rate: gst.igst_rate,
+                product_gst: gst.product_gst,
+                cgst: gst.cgst,
+                sgst: gst.sgst,
+                igst: gst.igst,
+                delevery_charge: delivery.delivery_charge,
+                seller_state: gst.seller_state,
+
                 frame_type: req.body.frame_type || eyewear.frame_type,
+                weight: newWeight,
                 material_type: req.body.material_type || eyewear.material_type,
                 lens_power: req.body.lens_power || eyewear.lens_power,
                 lens_type: req.body.lens_type || eyewear.lens_type,

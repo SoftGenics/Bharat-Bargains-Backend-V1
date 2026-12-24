@@ -1,4 +1,5 @@
 const { Op, Sequelize } = require('sequelize');
+const { ProductGST, DeliveryCharge } = require('../../utils/gst');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
@@ -51,6 +52,18 @@ const addFootwear = async (req, res) => {
     const video_url = videoFile ? `uploads/${videoFile.filename}` : null;
     const video_thumbnail_url = videoThumbnailFile ? `uploads/${videoThumbnailFile.filename}` : null;
 
+    // ===== GST + Delivery =====
+    const weight = parseFloat(req.body.weight) || 100;
+    const delivery = new DeliveryCharge(weight).calculate();   // no state argument now
+
+    const gst = ProductGST.calculate({
+      price: req.body.price,
+      discount_percent: req.body.discount_percent,
+      main_category: req.body.main_category,
+      seller_state: req.body.seller_state || 'Bihar',    // optional, can be removed for now
+    });
+    // ==========================
+
     try {
       const footwear = await footwearDetails.create({
         admin_id: req.admin.admin_id,
@@ -69,17 +82,35 @@ const addFootwear = async (req, res) => {
         video_url: video_url,
         video_thumbnail_url: video_thumbnail_url,
         stock_status: req.body.stock_status,
-        
+
         Flipkart: req.body.Flipkart?.trim() || null,
         Amazon: req.body.Amazon?.trim() || null,
         Flipkart_btn_name: req.body.Flipkart_btn_name?.trim() || null,
         Amazon_btn_name: req.body.Amazon_btn_name?.trim() || null,
-        
+
         rating: req.body.rating,
         rating: req.body.rating,
         total_reviews: req.body.total_reviews,
 
+        // GST fields
+        price_with_gst: gst.price_with_gst,
+        final_display_price: gst.final_display_price,
+        taxable_price: gst.taxable_price,
+        discount_amount: gst.discount_amount,
+
+        gst_rate: gst.gst_rate,
+        cgst_rate: gst.cgst_rate,
+        sgst_rate: gst.sgst_rate,
+        igst_rate: gst.igst_rate,
+        product_gst: gst.product_gst,
+        cgst: gst.cgst,
+        sgst: gst.sgst,
+        igst: gst.igst,
+        seller_state: gst.seller_state,
+        delevery_charge: delivery.delivery_charge,
+
         material_type: req.body.material_type,
+        weight: weight,
         sole_type: req.body.sole_type,
         size_type: req.body.size_type,
         closure_type: req.body.closure_type,
@@ -90,6 +121,8 @@ const addFootwear = async (req, res) => {
       return res.status(200).json({
         message: 'footwearDetails added successfully',
         data: footwear,
+        gst: gst,
+        delivery: delivery,
       });
 
     } catch (error) {
@@ -227,6 +260,7 @@ const updateFootwear = async (req, res) => {
         return res.status(404).json({ message: "Footwear product not found" });
       }
 
+
       const allimages = req.files?.images || [];
       const thumbnailImage = req.files?.thumbnail_url?.[0] || null;
       const videoFile = req.files?.video_url?.[0] || null;
@@ -239,8 +273,8 @@ const updateFootwear = async (req, res) => {
       let images = footwear.images;
       if (allimages.length > 0) {
         // delete old images
-        if (Array.isArray(bags.images)) {
-          bags.images.forEach((oldPath) => {
+        if (Array.isArray(footwear.images)) {
+          footwear.images.forEach((oldPath) => {
             const fullPath = path.resolve(oldPath);
             if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
           });
@@ -260,6 +294,22 @@ const updateFootwear = async (req, res) => {
       deleteFileIfReplaced(footwear.video_url, video_url);
       deleteFileIfReplaced(footwear.video_thumbnail_url, video_thumbnail_url);
 
+      // ===== GST + Delivery (recalculate on every update) =====
+      // Use new value if sent, otherwise keep the old one
+      const newPrice = req.body.price !== undefined && req.body.price !== '' ? req.body.price : footwear.price;
+      const newDiscount = req.body.discount_percent !== undefined && req.body.discount_percent !== '' ? req.body.discount_percent : footwear.discount_percent;
+      const newWeight = parseFloat(req.body.weight ?? footwear.weight) || 100;
+
+      const gst = ProductGST.calculate({
+        price: newPrice,
+        discount_percent: newDiscount,
+        main_category: footwear.main_category,
+        seller_state: footwear.seller_state || 'Bihar',
+      });
+
+      const delivery = new DeliveryCharge(newWeight).calculate();
+      // ===================================================
+
       await footwear.update({
         main_category: req.body.main_category || footwear.main_category,
         sub_category: req.body.sub_category || footwear.sub_category,
@@ -268,22 +318,39 @@ const updateFootwear = async (req, res) => {
         product_variant: req.body.product_variant || footwear.product_variant,
         brand_name: req.body.brand_name || footwear.brand_name,
         color: req.body.color || footwear.color,
-        price: req.body.price || footwear.price,
-        discount_percent: req.body.discount_percent || footwear.discount_percent,
+        price: newPrice,
+        discount_percent: newDiscount,
         description: req.body.description || footwear.description,
         images: images,
         thumbnail_url: thumbnail_url,
         video_url: video_url,
         video_thumbnail_url: video_thumbnail_url,
         stock_status: req.body.stock_status || footwear.stock_status,
-        Flipkart: req.body.Flipkart|| footwear.Flipkart,
-        Amazon: req.body.Amazon|| footwear.Amazon,
+        Flipkart: req.body.Flipkart || footwear.Flipkart,
+        Amazon: req.body.Amazon || footwear.Amazon,
         Flipkart_btn_name: req.body.Flipkart_btn_name || footwear.Flipkart_btn_name,
         Amazon_btn_name: req.body.Amazon_btn_name || footwear.Amazon_btn_name,
         rating: req.body.rating || footwear.rating,
         total_reviews: req.body.total_reviews || footwear.total_reviews,
 
+        // GST fields
+        price_with_gst: gst.price_with_gst,
+        final_display_price: gst.final_display_price,
+        taxable_price: gst.taxable_price,
+        discount_amount: gst.discount_amount,
+        gst_rate: gst.gst_rate,
+        cgst_rate: gst.cgst_rate,
+        sgst_rate: gst.sgst_rate,
+        igst_rate: gst.igst_rate,
+        product_gst: gst.product_gst,
+        cgst: gst.cgst,
+        sgst: gst.sgst,
+        igst: gst.igst,
+        delevery_charge: delivery.delivery_charge,
+        seller_state: gst.seller_state,
+
         material_type: req.body.material_type || footwear.material_type,
+        weight: newWeight,
         sole_type: req.body.sole_type || footwear.sole_type,
         size_type: req.body.size_type || footwear.size_type,
         closure_type: req.body.closure_type || footwear.closure_type,

@@ -1,4 +1,5 @@
 const { Op, Sequelize } = require("sequelize");
+const { ProductGST, DeliveryCharge } = require('../../utils/gst');
 const multer = require("multer");
 const fs = require("fs");
 const path = require("path");
@@ -49,9 +50,19 @@ const addClothing = async (req, res) => {
     const images = allimages.map((image) => `uploads/${image.filename}`);
     const thumbnail_url = thumbnailImage ? `uploads/${thumbnailImage.filename}` : null;
     const video_url = videoFile ? `uploads/${videoFile.filename}` : null;
-    const video_thumbnail_url = videoThumbnailFile
-      ? `uploads/${videoThumbnailFile.filename}`
-      : null;
+    const video_thumbnail_url = videoThumbnailFile ? `uploads/${videoThumbnailFile.filename}` : null;
+
+    // ===== GST + Delivery =====
+    const weight = parseFloat(req.body.weight) || 100;
+    const delivery = new DeliveryCharge(weight).calculate();   // no state argument now
+
+    const gst = ProductGST.calculate({
+      price: req.body.price,
+      discount_percent: req.body.discount_percent,
+      main_category: req.body.main_category,
+      seller_state: req.body.seller_state || 'Bihar',    // optional, can be removed for now
+    });
+    // ==========================
 
     try {
       const clothing = await clothingDetails.create({
@@ -78,8 +89,28 @@ const addClothing = async (req, res) => {
         Amazon_btn_name: req.body.Amazon_btn_name?.trim() || null,
         rating: req.body.rating,
         total_reviews: req.body.total_reviews,
+
+        // GST fields
+        price_with_gst: gst.price_with_gst,
+        final_display_price: gst.final_display_price,
+        taxable_price: gst.taxable_price,
+        discount_amount: gst.discount_amount,
+
+        gst_rate: gst.gst_rate,
+        cgst_rate: gst.cgst_rate,
+        sgst_rate: gst.sgst_rate,
+        igst_rate: gst.igst_rate,
+        product_gst: gst.product_gst,
+        cgst: gst.cgst,
+        sgst: gst.sgst,
+        igst: gst.igst,
+        seller_state: gst.seller_state,
+        delevery_charge: delivery.delivery_charge,
+
+
         size: JSON.parse(req.body.size),
         material_type: req.body.material_type,
+        weight: weight,
         fabric_type: req.body.fabric_type,
         fit_type: req.body.fit_type,
         pattern_type: req.body.pattern_type,
@@ -90,6 +121,7 @@ const addClothing = async (req, res) => {
       return res.status(200).json({
         message: "Clothing added successfully",
         data: clothing,
+        gst: gst,
       });
     } catch (error) {
       console.error("DB insert failed:", error);
@@ -266,6 +298,23 @@ const updateClothing = async (req, res) => {
       deleteFileIfReplaced(clothing.video_url, video_url);
       deleteFileIfReplaced(clothing.video_thumbnail_url, video_thumbnail_url);
 
+      // ===== GST + Delivery (recalculate on every update) =====
+      // Use new value if sent, otherwise keep the old one
+      const newPrice = req.body.price !== undefined && req.body.price !== '' ? req.body.price : clothing.price;
+      const newDiscount = req.body.discount_percent !== undefined && req.body.discount_percent !== '' ? req.body.discount_percent : clothing.discount_percent;
+      const newWeight = parseFloat(req.body.weight ?? clothing.weight) || 100;
+
+      const gst = ProductGST.calculate({
+        price: newPrice,
+        discount_percent: newDiscount,
+        main_category: clothing.main_category,
+        seller_state: clothing.seller_state || 'Bihar',
+      });
+
+      const delivery = new DeliveryCharge(newWeight).calculate();
+      // ===================================================
+
+
       await clothing.update({
         main_category: req.body.main_category || clothing.main_category,
         sub_category: req.body.sub_category || clothing.sub_category,
@@ -274,8 +323,8 @@ const updateClothing = async (req, res) => {
         product_variant: req.body.product_variant || clothing.product_variant,
         brand_name: req.body.brand_name || clothing.brand_name,
         color: req.body.color || clothing.color,
-        price: req.body.price || clothing.price,
-        discount_percent: req.body.discount_percent || clothing.discount_percent,
+        price: newPrice,
+        discount_percent: newDiscount,
         description: req.body.description || clothing.description,
         images: images,
         thumbnail_url: thumbnail_url,
@@ -289,7 +338,24 @@ const updateClothing = async (req, res) => {
         rating: req.body.rating || clothing.rating,
         total_reviews: req.body.total_reviews || clothing.total_reviews,
 
+        // GST fields
+        price_with_gst: gst.price_with_gst,
+        final_display_price: gst.final_display_price,
+        taxable_price: gst.taxable_price,
+        discount_amount: gst.discount_amount,
+        gst_rate: gst.gst_rate,
+        cgst_rate: gst.cgst_rate,
+        sgst_rate: gst.sgst_rate,
+        igst_rate: gst.igst_rate,
+        product_gst: gst.product_gst,
+        cgst: gst.cgst,
+        sgst: gst.sgst,
+        igst: gst.igst,
+        delevery_charge: delivery.delivery_charge,
+        seller_state: gst.seller_state,
+
         size: req.body.size ? JSON.parse(req.body.size) : clothing.size,
+        weight: newWeight,
         material_type: req.body.material_type || clothing.material_type,
         fabric_type: req.body.fabric_type || clothing.fabric_type,
         fit_type: req.body.fit_type || clothing.fit_type,
