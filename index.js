@@ -48,12 +48,7 @@ app.use(bodyParser.json({ limit: '100mb' }));
 // Parse URL-encoded bodies with limit
 app.use(bodyParser.urlencoded({ limit: '100mb', extended: true }));
 
-// app.use(cors())
-// app.use(cors({
-//   origin: "*",
-//   methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
-//   credentials: true,
-// }));
+
 
 app.use(cors({
   origin: [
@@ -77,8 +72,7 @@ app.use(cors({
 //   credentials: true,
 // }));
 
-// IMPORTANT: Allow preflight requests
-app.options("*", cors());
+
 
 
 app.use('/uploads', express.static("uploads"));
